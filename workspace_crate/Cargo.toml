@@ -1,0 +1,8 @@
+[package]
+name = "workspace_crate"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+egui.workspace = true
+subsecond.workspace = true

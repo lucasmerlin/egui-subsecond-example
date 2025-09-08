@@ -1,0 +1,33 @@
+[package]
+name = "egui-subsecond"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+subsecond.workspace = true
+dioxus-devtools.workspace = true
+workspace_crate = { path = "workspace_crate" }
+
+eframe.workspace = true
+
+
+[profile]
+
+[profile.wasm-dev]
+inherits = "dev"
+opt-level = 1
+
+[profile.server-dev]
+inherits = "dev"
+
+[profile.android-dev]
+inherits = "dev"
+
+[workspace]
+members = ["workspace_crate"]
+
+[workspace.dependencies]
+egui = "0.32.0"
+eframe = { version = "0.32.0", features = ["persistence"] }
+subsecond = "0.7.0-rc.0"
+dioxus-devtools = "0.7.0-rc.0"
