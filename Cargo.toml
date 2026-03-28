@@ -5,7 +5,10 @@ edition = "2024"
 
 [dependencies]
 subsecond.workspace = true
-dioxus-devtools.workspace = true
+dioxus-cli-config.workspace = true
+tungstenite.workspace = true
+serde_json.workspace = true
+serde.workspace = true
 workspace_crate = { path = "workspace_crate" }
 
 eframe.workspace = true
@@ -27,7 +30,10 @@ inherits = "dev"
 members = ["workspace_crate"]
 
 [workspace.dependencies]
-egui = "0.32.0"
-eframe = { version = "0.32.0", features = ["persistence"] }
-subsecond = "0.7.0-rc.0"
-dioxus-devtools = "0.7.0-rc.0"
+egui = "0.34.1"
+eframe = { version = "0.34.1", features = ["persistence"] }
+subsecond = "0.7.4"
+dioxus-cli-config = "0.7.4"
+tungstenite = { version = "0.28", features = ["native-tls"] }
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
