@@ -89,7 +89,22 @@ fn call_workspace_ui(ui: &mut egui::Ui) {
             workspace_crate_ui
         }
     };
-    fn_ptr(ui);
+    // catch_unwind: panic в workspace crate не убивает приложение,
+    // можно исправить код и следующий патч подхватится.
+    let ui_ptr = ui as *mut egui::Ui;
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        fn_ptr(unsafe { &mut *ui_ptr });
+    }));
+    if let Err(e) = result {
+        let msg = if let Some(s) = e.downcast_ref::<&str>() {
+            s.to_string()
+        } else if let Some(s) = e.downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "unknown panic".to_string()
+        };
+        ui.colored_label(egui::Color32::RED, format!("workspace panic: {msg}"));
+    }
 }
 
 struct App {
