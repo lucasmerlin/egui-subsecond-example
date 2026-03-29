@@ -6,9 +6,9 @@ use eframe::egui::Ui;
 use std::sync::{Arc, OnceLock};
 use workspace_crate::workspace_crate_ui;
 
-/// Оригинальный адрес workspace_crate_ui из бинарника, взятый до первого патча.
-/// После патча fn pointer через GOT .so указывает на .so-шный адрес,
-/// а jump table содержит маппинг original→new. Поэтому нужен оригинальный адрес.
+/// Original address of workspace_crate_ui from the binary, captured before any patch.
+/// After patching, fn pointer via .so's GOT points to the .so address,
+/// but the jump table maps original_binary_addr -> new_addr.
 static WORKSPACE_UI_ORIG_PTR: OnceLock<u64> = OnceLock::new();
 
 #[derive(serde::Deserialize)]
@@ -71,9 +71,9 @@ fn main() -> eframe::Result {
     })
 }
 
-/// Вызывает workspace_crate_ui через прямой lookup в jump table.
-/// OnceLock хранит оригинальный адрес fn pointer из бинарника (до первого патча).
-/// После патча jump table содержит original→new маппинг, и мы вызываем новую версию.
+/// Calls workspace_crate_ui via direct jump table lookup.
+/// OnceLock holds the original fn pointer address from the binary (before any patch).
+/// After patching, the jump table contains original->new mapping, so we call the new version.
 fn call_workspace_ui(ui: &mut egui::Ui) {
     let orig_ptr = *WORKSPACE_UI_ORIG_PTR.get_or_init(|| {
         workspace_crate_ui as *const () as u64
@@ -89,8 +89,8 @@ fn call_workspace_ui(ui: &mut egui::Ui) {
             workspace_crate_ui
         }
     };
-    // catch_unwind: panic в workspace crate не убивает приложение,
-    // можно исправить код и следующий патч подхватится.
+    // catch_unwind: panic in workspace crate doesn't kill the app,
+    // fix the code and the next hotpatch will pick it up.
     let ui_ptr = ui as *mut egui::Ui;
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         fn_ptr(unsafe { &mut *ui_ptr });
@@ -122,9 +122,9 @@ impl App {
         }
     }
 
-    // subsecond_fn содержит весь hot-patchable UI.
-    // Вызывается из App::ui через subsecond::call — не должна сама оборачиваться в call,
-    // иначе при патче workspace крейта возникает двойная вложенность HotFn и SIGSEGV.
+    // Contains all hot-patchable UI.
+    // Called from App::ui via subsecond::call — must not wrap itself in call,
+    // otherwise workspace crate patching causes nested HotFn and SIGSEGV.
     fn subsecond_fn(&mut self, ui: &mut Ui, _frame: &mut Frame) {
         ui.ctx().all_styles_mut(|style| {
             style.spacing.button_padding = egui::vec2(20.0, 10.0);
@@ -146,9 +146,9 @@ impl App {
                 });
             }
 
-            // workspace крейт — прямой lookup в jump table.
-            // HotFn не работает: после патча tip crate fn pointer через GOT .so
-            // даёт .so-шный адрес, а jump table маппит original→new.
+            // workspace crate — direct jump table lookup.
+            // HotFn doesn't work: after tip crate patch, fn pointer via .so's GOT
+            // gives .so address, but jump table maps original->new.
             call_workspace_ui(ui);
         });
     }
