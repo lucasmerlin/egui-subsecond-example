@@ -3,8 +3,13 @@ mod my_component;
 use crate::my_component::MyComponent;
 use eframe::{CreationContext, Frame, NativeOptions, egui};
 use eframe::egui::Ui;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use workspace_crate::workspace_crate_ui;
+
+/// Оригинальный адрес workspace_crate_ui из бинарника, взятый до первого патча.
+/// После патча fn pointer через GOT .so указывает на .so-шный адрес,
+/// а jump table содержит маппинг original→new. Поэтому нужен оригинальный адрес.
+static WORKSPACE_UI_ORIG_PTR: OnceLock<u64> = OnceLock::new();
 
 #[derive(serde::Deserialize)]
 struct HotReloadMsg {
@@ -66,6 +71,27 @@ fn main() -> eframe::Result {
     })
 }
 
+/// Вызывает workspace_crate_ui через прямой lookup в jump table.
+/// OnceLock хранит оригинальный адрес fn pointer из бинарника (до первого патча).
+/// После патча jump table содержит original→new маппинг, и мы вызываем новую версию.
+fn call_workspace_ui(ui: &mut egui::Ui) {
+    let orig_ptr = *WORKSPACE_UI_ORIG_PTR.get_or_init(|| {
+        workspace_crate_ui as *const () as u64
+    });
+    let fn_ptr: fn(&mut egui::Ui) = unsafe {
+        if let Some(jt) = subsecond::get_jump_table() {
+            if let Some(&new_addr) = jt.map.get(&orig_ptr) {
+                std::mem::transmute::<u64, fn(&mut egui::Ui)>(new_addr)
+            } else {
+                workspace_crate_ui
+            }
+        } else {
+            workspace_crate_ui
+        }
+    };
+    fn_ptr(ui);
+}
+
 struct App {
     component: MyComponent,
 }
@@ -105,15 +131,16 @@ impl App {
                 });
             }
 
-            workspace_crate_ui(ui);
+            // workspace крейт — прямой lookup в jump table.
+            // HotFn не работает: после патча tip crate fn pointer через GOT .so
+            // даёт .so-шный адрес, а jump table маппит original→new.
+            call_workspace_ui(ui);
         });
     }
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut Frame) {
-        // Единственная точка входа в subsecond::call — все изменения в subsecond_fn
-        // и workspace_crate будут подхвачены этим одним вызовом.
         subsecond::call(|| {
             self.subsecond_fn(ui, frame);
         });

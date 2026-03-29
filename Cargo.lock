@@ -4360,7 +4360,6 @@ name = "workspace_crate"
 version = "0.1.0"
 dependencies = [
  "egui",
- "subsecond",
 ]
 
 [[package]]
