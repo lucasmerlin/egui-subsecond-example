@@ -81,37 +81,39 @@ impl App {
         }
     }
 
+    // subsecond_fn содержит весь hot-patchable UI.
+    // Вызывается из App::ui через subsecond::call — не должна сама оборачиваться в call,
+    // иначе при патче workspace крейта возникает двойная вложенность HotFn и SIGSEGV.
     fn subsecond_fn(&mut self, ui: &mut Ui, _frame: &mut Frame) {
-        subsecond::call(|| {
-            ui.ctx().all_styles_mut(|style| {
-                style.spacing.button_padding = egui::vec2(20.0, 10.0);
-            });
+        ui.ctx().all_styles_mut(|style| {
+            style.spacing.button_padding = egui::vec2(20.0, 10.0);
+        });
 
-            egui::CentralPanel::default().show_inside(ui, |ui| {
-                ui.label("Egui hotpatch example");
-                ui.add(egui::TextEdit::singleline(&mut "Type here...".to_string()));
+        egui::CentralPanel::default().show_inside(ui, |ui| {
+            ui.label("Egui hotpatch example");
+            ui.add(egui::TextEdit::singleline(&mut "Type here...".to_string()));
 
-                if ui.button("Click me!").clicked() {
-                    println!("Button clicked!");
-                }
+            if ui.button("Click me!").clicked() {
+                println!("Button clicked!");
+            }
 
-                const WINDOWS: usize = 1;
-                let ctx = ui.ctx().clone();
-                for i in 0..WINDOWS {
-                    egui::Window::new(format!("Window {}", i + 1)).show(&ctx, |ui| {
-                        self.component.ui(ui);
-                    });
-                }
+            const WINDOWS: usize = 1;
+            let ctx = ui.ctx().clone();
+            for i in 0..WINDOWS {
+                egui::Window::new(format!("Window {}", i + 1)).show(&ctx, |ui| {
+                    self.component.ui(ui);
+                });
+            }
 
-                // workspace_crate is now hotpatched too (subsecond 0.7.4 workspace support)
-                workspace_crate_ui(ui);
-            });
+            workspace_crate_ui(ui);
         });
     }
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut Frame) {
+        // Единственная точка входа в subsecond::call — все изменения в subsecond_fn
+        // и workspace_crate будут подхвачены этим одним вызовом.
         subsecond::call(|| {
             self.subsecond_fn(ui, frame);
         });
